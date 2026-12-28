@@ -133,6 +133,27 @@ MIT
   assert.equal(res.license, 'found');
 });
 
+test('weak mentions ignore code lines and unrelated "Usage Policy" headings', () => {
+  const code = { readme: '# Sketch\n\nA tiny drawing library for creative people.\n\n## Code\n```js\nfunction setup() {\n  createCanvas(400, 400);\n}\n```\n' };
+  assert.equal(get(code, 'about').status, 'found');
+  assert.equal(get(code, 'install').status, 'missing');
+
+  const policy = { readme: '# X\n\nA friendly tool for teams.\n\n## AI Usage Policy\nPlease do not paste private code. Also this tool can fork processes.\n' };
+  assert.equal(get(policy, 'run').status, 'missing');
+  assert.equal(get(policy, 'contribute').status, 'missing');
+
+  // A real mention in prose is still "unclear".
+  assert.equal(get({ readme: '# X\n\nA friendly tool for teams.\n\nYou can install it after reading the notes.\n' }, 'install').status, 'unclear');
+  assert.equal(get({ readme: '# X\n\nA friendly tool for teams.\n\nSee the guide on how to run it.\n' }, 'run').status, 'unclear');
+});
+
+test('a tagline blockquote right under the title counts as a description', () => {
+  const readme = '<h1 align="center">Chalk</h1>\n\n> Terminal string styling done right\n\n[![Coverage](badge.svg)](https://example.com)\n';
+  const about = get({ readme }, 'about');
+  assert.equal(about.status, 'found');
+  assert.equal(about.quote, 'Terminal string styling done right');
+});
+
 test('a project titled "Demo" is a title, not a usage section', () => {
   const input = { readme: '# Demo\n\nA demo project that shows how things work for new people.\n\n## Install\nnpm install\n\n## Usage\nnpm start\n' };
   const res = statuses(input);
