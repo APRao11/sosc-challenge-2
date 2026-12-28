@@ -133,6 +133,14 @@ MIT
   assert.equal(res.license, 'found');
 });
 
+test('a project titled "Demo" is a title, not a usage section', () => {
+  const input = { readme: '# Demo\n\nA demo project that shows how things work for new people.\n\n## Install\nnpm install\n\n## Usage\nnpm start\n' };
+  const res = statuses(input);
+  assert.equal(res.about, 'found');
+  assert.equal(res.run, 'found');
+  assert.equal(get(input, 'run').quote, '## Usage');
+});
+
 test('Running tests is not how to run the project', () => {
   const input = { readme: '# LogParser\n\nParses server logs and prints a summary.\n\n## Install\npip install logparser\n\n## Running tests\npytest\n' };
   assert.deepEqual(statuses(input), {

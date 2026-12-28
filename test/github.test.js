@@ -45,6 +45,8 @@ test('parseRepoUrl accepts normal GitHub links', () => {
     ['https://www.github.com/owner/repo/tree/main/src', 'owner', 'repo'],
     ['http://github.com/owner/repo?tab=readme', 'owner', 'repo'],
     ['github.com/owner/repo', 'owner', 'repo'],
+    ['owner/repo', 'owner', 'repo'],
+    ['owner/repo/README.md', 'owner', 'repo'],
     ['  https://github.com/My-Org/my.repo_name  ', 'My-Org', 'my.repo_name'],
   ];
   for (const [input, owner, repo] of cases) {
