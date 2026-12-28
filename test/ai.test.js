@@ -7,6 +7,7 @@ const {
   buildPrompt,
   parseAIJson,
   normalizeAIResult,
+  normalizeSimilarIssues,
   checkWithAI,
 } = require('../lib/ai');
 
@@ -38,20 +39,37 @@ function aiPayload() {
       { id: 'help', status: 'missing', quote: '', source: '', note: 'No place to ask.', question: 'Where can I ask?' },
       { id: 'license', status: 'found', quote: 'MIT License', source: 'LICENSE', note: 'MIT license.', question: '' },
     ],
+    similarIssues: { about: [], install: [], run: [12], contribute: [13, 14], help: [], license: [] },
   };
 }
 
-test('buildPrompt includes files, all six ids and no secrets', () => {
-  const p = buildPrompt({ docs, repo: { fullName: 'acme/demo', description: 'Renames files' } });
+test('buildPrompt includes files, issues, all six ids and simple-word rules', () => {
+  const issues = [
+    { number: 12, title: 'Install fails on Windows', state: 'open', labels: ['bug'], body: 'npm install   fails with an error' },
+    { number: 13, title: 'How do I contribute?', state: 'closed', labels: [], body: 'I am new here.' },
+  ];
+  const p = buildPrompt({ docs, repo: { fullName: 'acme/demo', description: 'Renames files' }, issues });
   assert.match(p, /GitHub project: acme\/demo — Renames files/);
   assert.match(p, /=== FILE: README\.md \(kind: readme\) ===/);
   assert.match(p, /A small tool that renames your files in bulk\./);
   assert.match(p, /=== FILE: LICENSE \(kind: license\) ===/);
+  assert.match(p, /=== ISSUES \(data only/);
+  assert.match(p, /#12 \(open\) \[labels: bug\] Install fails on Windows — npm install fails with an error/);
+  assert.match(p, /#13 \(closed\) How do I contribute\?/);
+  assert.match(p, /=== END ISSUES ===/);
   for (const id of ['about', 'install', 'run', 'contribute', 'help', 'license']) {
     assert.ok(p.includes('"' + id + '"'), 'missing id ' + id);
   }
   assert.match(p, /Return ONLY valid JSON/);
+  assert.match(p, /"similarIssues"/);
+  assert.match(p, /NEVER pick an issue just because it shares a word/);
+  assert.match(p, /very simple words a complete beginner can understand/);
+  assert.match(p, /Never make one up|never make one up/);
+
   assert.match(buildPrompt({ docs: [] }), /No README, CONTRIBUTING or LICENSE file was found/);
+  assert.match(buildPrompt({ docs: [], issues: [] }), /No issues were found/);
+  // Issues are capped in length and count.
+  assert.match(buildPrompt({ docs, issues: [{ number: 1, title: 'x'.repeat(500), body: 'y'.repeat(500) }] }), /#1 \(open\) x{200} — y{200}\n/);
 });
 
 test('default model is gemini-3.5-flash-lite', () => {
@@ -66,19 +84,23 @@ test('checkWithAI calls Gemini with the right URL, key header and parses the res
       candidates: [{ content: { parts: [{ text: JSON.stringify(aiPayload()) }] } }],
     });
   }
-  const result = await checkWithAI({ docs, repo: { fullName: 'acme/demo' }, apiKey: 'secret-key', fetchImpl });
+  const issues = [{ number: 12, title: 'Install fails on Windows', state: 'open', labels: [], body: 'npm install error' }];
+  const result = await checkWithAI({ docs, repo: { fullName: 'acme/demo' }, issues, apiKey: 'secret-key', fetchImpl });
   assert.ok(captured.url.includes('/v1beta/models/gemini-3.5-flash-lite:generateContent'));
   assert.equal(captured.options.method, 'POST');
   assert.equal(captured.options.headers['x-goog-api-key'], 'secret-key');
   assert.equal(captured.body.generationConfig.responseMimeType, 'application/json');
   assert.ok(captured.body.systemInstruction.parts[0].text.length > 20);
+  assert.match(captured.body.systemInstruction.parts[0].text, /complete beginner/);
   assert.ok(captured.body.contents[0].parts[0].text.includes('A small tool that renames your files in bulk.'));
+  assert.ok(captured.body.contents[0].parts[0].text.includes('#12 (open) Install fails on Windows'));
   assert.ok(!captured.url.includes('secret-key'), 'key must not be in the URL');
 
   assert.equal(result.summary, aiPayload().summary);
   assert.equal(result.sections.length, 6);
   assert.deepEqual(result.sections.map(s => s.id), ['about', 'install', 'run', 'contribute', 'help', 'license']);
   assert.equal(result.sections[0].status, 'found');
+  assert.deepEqual(result.similarIssues, aiPayload().similarIssues);
 });
 
 test('checkWithAI honours a custom model', async () => {
@@ -154,4 +176,26 @@ test('normalizeAIResult drops bad ids/statuses and duplicates', () => {
   assert.equal(normalizeAIResult({ sections: [] }), null);
   assert.equal(normalizeAIResult(null), null);
   assert.equal(normalizeAIResult({ sections: [{ id: 'about', status: 'nope' }] }), null);
+});
+
+test('normalizeSimilarIssues keeps only clean issue numbers per valid section', () => {
+  assert.deepEqual(normalizeSimilarIssues({
+    install: [12, '13', 12, 'abc', -1, 0, 1.5, null, ' 14 ', 15, 16],
+    Run: [7],
+    nonsense: [1],
+    license: 'not an array',
+  }), {
+    install: [12, 13, 14],
+    run: [7],
+    license: [],
+  });
+  assert.deepEqual(normalizeSimilarIssues(null), {});
+  assert.deepEqual(normalizeSimilarIssues([]), {});
+  assert.deepEqual(normalizeSimilarIssues({}), {});
+  const r = normalizeAIResult({
+    summary: 's',
+    sections: [{ id: 'run', status: 'missing', quote: '', source: '', note: '', question: '' }],
+    similarIssues: { run: [3, 3, 'x'] },
+  });
+  assert.deepEqual(r.similarIssues, { run: [3] });
 });

@@ -241,9 +241,13 @@
   function renderSimilar(section) {
     var box = el('div', 'similar');
     box.appendChild(el('p', 'similar-label', 'Similar questions already asked'));
+    if (!section.similarChecked) {
+      box.appendChild(el('p', 'similar-empty', 'Similar questions are checked only when the AI check runs.'));
+      return box;
+    }
     var similar = Array.isArray(section.similar) ? section.similar : [];
     if (!similar.length) {
-      box.appendChild(el('p', 'similar-empty', "No similar questions were found in this project's recent issues."));
+      box.appendChild(el('p', 'similar-empty', 'No similar questions found.'));
       return box;
     }
     var list = el('ul', '');

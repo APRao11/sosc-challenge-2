@@ -51,6 +51,7 @@ function aiAnswer(overrides) {
   return {
     summary: 'Demo shows how things work. It is for testing.',
     sections: sections.map(function (s) { return Object.assign({}, s, (overrides || {})[s.id] || {}); }),
+    similarIssues: { about: [], install: [], run: [], contribute: [3], help: [999], license: [] },
   };
 }
 
@@ -82,6 +83,8 @@ test('runCheck uses AI when key is set, verifies quotes and flags rejected ones'
   const { fetchImpl, calls } = makeFetcher(routes, function (url, options) {
     assert.equal(options.headers['x-goog-api-key'], 'test-key');
     assert.equal(options.headers.Authorization, undefined);
+    const prompt = JSON.parse(options.body).contents[0].parts[0].text;
+    assert.ok(prompt.includes('#3 (open) How can I contribute?'), 'issue list should be sent to the AI');
     return geminiOk(aiAnswer({ license: { quote: 'MIT License', source: 'LICENSE' } }));
   });
   const { report, aiErrorDetails } = await runCheck('https://github.com/acme/demo', {
@@ -99,7 +102,14 @@ test('runCheck uses AI when key is set, verifies quotes and flags rejected ones'
   assert.equal(byId.license.source, 'LICENSE');
   assert.equal(byId.license.aiQuoteRejected, false);
   assert.equal(byId.contribute.status, 'missing');
-  assert.equal(byId.contribute.similar[0].number, 3);
+  assert.equal(report.similarChecked, true);
+  assert.deepEqual(byId.contribute.similar.map(i => i.number), [3]);
+  assert.equal(byId.contribute.similarChecked, true);
+  // The AI invented issue #999, which is not in the fetched issues, so it is dropped.
+  assert.deepEqual(byId.help.similar, []);
+  assert.equal(byId.help.similarChecked, true);
+  // Found sections never show similar issues.
+  assert.deepEqual(byId.about.similar, []);
   // GitHub token was sent to GitHub, and never to Gemini.
   const ghCalls = calls.filter(c => c.url.startsWith('https://api.github.com'));
   assert.ok(ghCalls.length >= 4);
@@ -121,6 +131,7 @@ test('runCheck rejects an AI quote that is not in the files, with no crash', asy
   assert.equal(license.aiQuoteRejected, true);
   assert.equal(license.status, 'missing'); // rules find nothing
   assert.equal(license.usedAI, false);
+  assert.equal(license.similarChecked, false);
   assert.equal(report.sections.find(s => s.id === 'about').usedAI, true);
 });
 
@@ -141,6 +152,12 @@ test('runCheck falls back to rules when Gemini fails, without leaking the key', 
   assert.equal(byId.install.status, 'found');
   assert.equal(byId.run.status, 'found');
   assert.equal(byId.contribute.status, 'missing');
+  // Without a working AI, similar questions are not guessed by word matching.
+  assert.equal(report.similarChecked, false);
+  for (const s of report.sections) {
+    assert.deepEqual(s.similar, [], s.id);
+    assert.equal(s.similarChecked, false, s.id);
+  }
   // Every section that isn't found still gets a short note explaining why.
   for (const s of report.sections) {
     if (s.status !== 'found') assert.ok(s.note.length > 0, s.id);

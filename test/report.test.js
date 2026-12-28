@@ -47,7 +47,9 @@ function build(overrides) {
     docs: docs,
     issues: opts.issues || [],
     rules: checkWithRules(docs),
-    ai: opts.ai === undefined ? { summary: 'TinyCalc is a small calculator.', sections: aiSections(opts.aiOverrides) } : opts.ai,
+    ai: opts.ai === undefined
+      ? { summary: 'TinyCalc is a small calculator.', sections: aiSections(opts.aiOverrides), similarIssues: opts.similarIssues || {} }
+      : opts.ai,
     aiStatus: opts.aiStatus || (opts.ai === null ? 'failed' : 'ok'),
     model: 'gemini-3.5-flash-lite',
   });
@@ -179,17 +181,55 @@ test('failed/disabled AI uses rules only and has no summary', () => {
   }
 });
 
-test('similar issues are listed only for sections that are not found, and good first issues are separate', () => {
+test('similar issues come only from AI picks and only if they are real issues', () => {
   const issues = [
-    { number: 7, title: 'How do I run the app?', state: 'open', url: 'https://github.com/acme/tinycalc/issues/7', comments: 1, labels: [], body: 'I cannot start it', updatedAt: '2026-01-01' },
-    { number: 8, title: 'Add contributing guide', state: 'open', url: 'https://github.com/acme/tinycalc/issues/8', comments: 0, labels: ['good first issue'], body: 'We need a CONTRIBUTING.md', updatedAt: '2026-01-02' },
+    { number: 7, title: 'How do I run the app?', state: 'open', url: 'https://github.com/acme/tinycalc/issues/7', comments: 1, labels: [], body: 'I cannot start it' },
+    { number: 8, title: 'Add contributing guide', state: 'open', url: 'https://github.com/acme/tinycalc/issues/8', comments: 0, labels: ['good first issue'], body: 'We need a CONTRIBUTING.md' },
+    { number: 9, title: 'Unrelated thing', state: 'open', url: 'https://github.com/acme/tinycalc/issues/9', comments: 0, labels: [], body: 'Something else' },
   ];
-  const report = build({ issues });
+  const report = build({
+    issues,
+    similarIssues: {
+      about: [9], // section is found, so ignored
+      run: [9], // section is found, so ignored
+      contribute: [8, 999, 8, 7], // 999 is not a real issue; duplicate 8 ignored
+      help: [77], // only an invented issue number → empty
+      license: [],
+    },
+  });
+  assert.equal(report.similarChecked, true);
   const byId = Object.fromEntries(report.sections.map(s => [s.id, s]));
+  assert.equal(byId.about.similarChecked, true);
+  assert.deepEqual(byId.about.similar, []);
   assert.deepEqual(byId.run.similar, []);
-  assert.ok(byId.contribute.similar.some(i => i.number === 8));
-  assert.ok(byId.help.similar.some(i => i.number === 7));
+  assert.deepEqual(byId.contribute.similar.map(i => i.number), [8, 7]);
+  assert.equal(byId.contribute.similar[0].title, 'Add contributing guide');
+  assert.equal(byId.contribute.similarChecked, true);
+  assert.deepEqual(byId.help.similar, []);
+  assert.equal(byId.help.similarChecked, true);
   assert.deepEqual(report.goodFirstIssues.map(i => i.number), [8]);
+});
+
+test('similar issues are not shown when AI is off or its section answer was rejected', () => {
+  const issues = [
+    { number: 8, title: 'Add contributing guide', state: 'open', url: 'https://github.com/acme/tinycalc/issues/8', comments: 0, labels: [], body: '' },
+  ];
+  const rulesReport = build({ issues, ai: null, aiStatus: 'disabled' });
+  assert.equal(rulesReport.similarChecked, false);
+  for (const s of rulesReport.sections) {
+    assert.deepEqual(s.similar, [], s.id);
+    assert.equal(s.similarChecked, false, s.id);
+  }
+
+  const rejected = build({
+    issues,
+    similarIssues: { contribute: [8] },
+    aiOverrides: { contribute: { status: 'unclear', quote: '', source: '', note: 'x', question: 'q' } },
+  });
+  const contribute = rejected.sections.find(s => s.id === 'contribute');
+  assert.equal(contribute.aiQuoteRejected, true);
+  assert.equal(contribute.similarChecked, false);
+  assert.deepEqual(contribute.similar, []);
 });
 
 test('docs with separate files: sections still map to the right titles and order', () => {
