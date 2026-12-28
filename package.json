@@ -1,0 +1,14 @@
+{
+  "name": "readme-check",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Check a GitHub project's README for beginners: what's there, what's unclear, what's missing, and what to ask the owners.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
