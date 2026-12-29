@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { pickIssuesByNumber, getGoodFirstIssues } = require('../lib/similar');
+const { pickIssuesByNumber, getGoodFirstIssues, isBugReport } = require('../lib/similar');
 
 const issues = [
   { number: 1, title: 'npm install fails on Windows', state: 'open', url: 'https://github.com/a/b/issues/1', comments: 4, labels: ['bug', 'good first issue'], body: 'When I run npm install I get an error' },
@@ -25,12 +25,26 @@ test('pickIssuesByNumber keeps the AI order, drops unknown numbers and duplicate
 });
 
 test('pickIssuesByNumber respects the limit and handles bad input', () => {
-  assert.deepEqual(pickIssuesByNumber(issues, [1, 2, 3, 4], 2).map(i => i.number), [1, 2]);
+  assert.deepEqual(pickIssuesByNumber(issues, [1, 2, 3, 4], 2).map(i => i.number), [2, 3]);
   assert.deepEqual(pickIssuesByNumber(issues, [3], 0), []);
   assert.deepEqual(pickIssuesByNumber(issues, [], 3), []);
   assert.deepEqual(pickIssuesByNumber(null, [1], 3), []);
   assert.deepEqual(pickIssuesByNumber(issues, null, 3), []);
   assert.deepEqual(pickIssuesByNumber(issues, ['1', 2.5, null], 3), []);
+});
+
+test('pickIssuesByNumber drops bug reports chosen by the AI', () => {
+  const withBugWords = [
+    { number: 10, title: 'Install fails on Windows', state: 'open', url: 'u10', comments: 0, labels: [], body: 'npm install fails with an error' },
+    { number: 11, title: 'How do I run this?', state: 'open', url: 'u11', comments: 0, labels: ['question'], body: 'I am not sure how to start the app.' },
+    { number: 12, title: 'App crashes on start', state: 'open', url: 'u12', comments: 0, labels: ['help wanted'], body: 'It is not working for me.' },
+  ];
+  assert.equal(isBugReport(issues[0]), true);
+  assert.equal(isBugReport(withBugWords[0]), true);
+  assert.equal(isBugReport(withBugWords[2]), true);
+  assert.equal(isBugReport(withBugWords[1]), false);
+  assert.deepEqual(pickIssuesByNumber(issues, [1, 4], 3).map(i => i.number), [4]);
+  assert.deepEqual(pickIssuesByNumber(withBugWords, [10, 11, 12], 3).map(i => i.number), [11]);
 });
 
 test('getGoodFirstIssues returns open issues labeled good first issue', () => {

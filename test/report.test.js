@@ -199,6 +199,19 @@ test('similar issues come only from AI picks and only if they are real issues', 
   assert.deepEqual(report.goodFirstIssues.map(i => i.number), [8]);
 });
 
+test('bug reports picked by AI are removed from similar questions', () => {
+  const issues = [
+    { number: 7, title: 'Install fails with an error', state: 'open', url: 'https://github.com/acme/tinycalc/issues/7', comments: 1, labels: ['bug'], body: 'npm install fails' },
+    { number: 8, title: 'How do I add a contributing guide?', state: 'open', url: 'https://github.com/acme/tinycalc/issues/8', comments: 0, labels: [], body: 'I want to send a pull request' },
+  ];
+  const report = build({
+    issues,
+    similarIssues: { contribute: [7, 8] },
+  });
+  const contribute = report.sections.find(s => s.id === 'contribute');
+  assert.deepEqual(contribute.similar.map(i => i.number), [8]);
+});
+
 test('similar issues are not shown when AI is off or its section answer was rejected', () => {
   const issues = [
     { number: 8, title: 'Add contributing guide', state: 'open', url: 'https://github.com/acme/tinycalc/issues/8', comments: 0, labels: [], body: '' },
