@@ -164,6 +164,23 @@ test('runCheck falls back to rules when Gemini fails, without leaking the key', 
   }
 });
 
+test('runCheck retries a busy Gemini twice and says Gemini is busy when it still fails', async () => {
+  let geminiCalls = 0;
+  const { fetchImpl } = makeFetcher(githubRoutes(), function () {
+    geminiCalls += 1;
+    return jsonResponse(503, { error: { message: 'high demand' } });
+  });
+  const { report, aiErrorDetails } = await runCheck('acme/demo', {
+    geminiKey: 'k', fetchImpl, aiRetryDelayMs: 0,
+  });
+  assert.equal(geminiCalls, 3);
+  assert.equal(report.mode, 'rules');
+  assert.equal(report.aiStatus, 'failed');
+  assert.equal(report.aiMessage, AI_MESSAGES.busy);
+  assert.match(report.aiMessage, /Gemini is busy/);
+  assert.match(aiErrorDetails, /Gemini API error \(503\)/);
+});
+
 test('runCheck without a key uses rules only and makes no Gemini call', async () => {
   const { fetchImpl, calls } = makeFetcher(githubRoutes());
   const { report } = await runCheck('acme/demo', { fetchImpl });

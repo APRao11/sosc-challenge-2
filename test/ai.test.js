@@ -116,7 +116,7 @@ test('checkWithAI honours a custom model', async () => {
   assert.ok(urlSeen.includes('/models/gemini-test-model:generateContent'));
 });
 
-test('checkWithAI waits and retries once when Gemini answers 503', async () => {
+test('checkWithAI waits and retries twice when Gemini answers 503', async () => {
   const okBody = { candidates: [{ content: { parts: [{ text: JSON.stringify(aiPayload()) }] } }] };
   let calls = 0;
   const waits = [];
@@ -133,9 +133,25 @@ test('checkWithAI waits and retries once when Gemini answers 503', async () => {
   assert.equal(calls, 2);
   assert.deepEqual(waits, [1234]);
   assert.equal(result.sections.length, 6);
+
+  let callsTwice = 0;
+  const waitsTwice = [];
+  const resultTwice = await checkWithAI({
+    docs, apiKey: 'k',
+    retryDelayMs: 100,
+    sleepImpl: async function (ms) { waitsTwice.push(ms); },
+    fetchImpl: async function () {
+      callsTwice += 1;
+      if (callsTwice <= 2) return geminiResponse({ error: { message: 'high demand' } }, 503);
+      return geminiResponse(okBody);
+    },
+  });
+  assert.equal(callsTwice, 3);
+  assert.deepEqual(waitsTwice, [100, 100]);
+  assert.equal(resultTwice.sections.length, 6);
 });
 
-test('checkWithAI gives up after the one 503 retry and does not retry other errors', async () => {
+test('checkWithAI gives up after two 503 retries (three tries) and does not retry other errors', async () => {
   let calls503 = 0;
   await assert.rejects(
     checkWithAI({
@@ -145,9 +161,9 @@ test('checkWithAI gives up after the one 503 retry and does not retry other erro
         return geminiResponse({ error: { message: 'high demand' } }, 503);
       },
     }),
-    /Gemini API error \(503\): high demand/
+    err => /Gemini API error \(503\): high demand/.test(err.message) && err.code === 'gemini_busy' && err.status === 503
   );
-  assert.equal(calls503, 2);
+  assert.equal(calls503, 3);
 
   let calls400 = 0;
   await assert.rejects(
