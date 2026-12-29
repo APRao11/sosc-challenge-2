@@ -45,6 +45,16 @@ test('pickIssuesByNumber drops bug reports chosen by the AI', () => {
   assert.equal(isBugReport(withBugWords[1]), false);
   assert.deepEqual(pickIssuesByNumber(issues, [1, 4], 3).map(i => i.number), [4]);
   assert.deepEqual(pickIssuesByNumber(withBugWords, [10, 11, 12], 3).map(i => i.number), [11]);
+
+  const reproIssues = [
+    { number: 20, title: 'Something odd happens', state: 'open', url: 'u20', comments: 0, labels: [], body: 'Steps to reproduce: run npm start' },
+    { number: 21, title: 'Odd behaviour after update', state: 'open', url: 'u21', comments: 0, labels: [], body: 'This reproduces this issue every time.' },
+    { number: 22, title: 'How do I configure the app?', state: 'open', url: 'u22', comments: 0, labels: [], body: 'Where do I set the port?' },
+  ];
+  assert.equal(isBugReport(reproIssues[0]), true);
+  assert.equal(isBugReport(reproIssues[1]), true);
+  assert.equal(isBugReport(reproIssues[2]), false);
+  assert.deepEqual(pickIssuesByNumber(reproIssues, [20, 21, 22], 3).map(i => i.number), [22]);
 });
 
 test('getGoodFirstIssues returns open issues labeled good first issue', () => {

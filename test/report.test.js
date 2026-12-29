@@ -203,10 +203,11 @@ test('bug reports picked by AI are removed from similar questions', () => {
   const issues = [
     { number: 7, title: 'Install fails with an error', state: 'open', url: 'https://github.com/acme/tinycalc/issues/7', comments: 1, labels: ['bug'], body: 'npm install fails' },
     { number: 8, title: 'How do I add a contributing guide?', state: 'open', url: 'https://github.com/acme/tinycalc/issues/8', comments: 0, labels: [], body: 'I want to send a pull request' },
+    { number: 9, title: 'How do I help?', state: 'open', url: 'https://github.com/acme/tinycalc/issues/9', comments: 0, labels: [], body: 'Steps to reproduce: copy the example' },
   ];
   const report = build({
     issues,
-    similarIssues: { contribute: [7, 8] },
+    similarIssues: { contribute: [7, 8, 9] },
   });
   const contribute = report.sections.find(s => s.id === 'contribute');
   assert.deepEqual(contribute.similar.map(i => i.number), [8]);
@@ -234,19 +235,31 @@ test('similar issues are not shown when AI is off or its section answer was reje
   assert.deepEqual(contribute.similar, []);
 });
 
-test('docs links from the AI rule are kept per section as https links only', () => {
+test('docs links are kept only for install/run unclear and are not repeated', () => {
+  const readmeWithLinks = README + '\nRead https://nextjs.org/docs for the docs.\n';
   const report = build({
+    docs: { readme: readmeWithLinks },
     aiOverrides: {
       install: {
-        status: 'unclear', quote: '## Setup', source: 'README.md', note: 'The files link to a docs site.',
-        question: 'How do I install it?',
-        docLinks: ['https://nextjs.org/docs', 'http://example.com/docs', 'javascript:alert(1)', 'https://nextjs.org/learn'],
+        status: 'unclear', quote: 'Read https://nextjs.org/docs for the docs.', source: 'README.md',
+        note: 'The files link to a docs site.', question: 'How do I install it?',
+        docLinks: [
+          'https://nextjs.org/docs', 'https://nextjs.org/docs/', 'https://nextjs.org/learn',
+          'http://example.com/docs', 'javascript:alert(1)', 'https://nextjs.org/learn',
+        ],
+      },
+      help: {
+        status: 'unclear', quote: 'A small calculator app for learning Git.', source: 'README.md',
+        note: 'No help info.', question: 'Where can I ask?',
+        docLinks: ['https://nextjs.org/docs'],
       },
     },
   });
   const install = report.sections.find(s => s.id === 'install');
   assert.equal(install.status, 'unclear');
-  assert.deepEqual(install.docLinks, ['https://nextjs.org/docs', 'https://nextjs.org/learn']);
+  // The docs link is already in the quote; only the other link is listed.
+  assert.deepEqual(install.docLinks, ['https://nextjs.org/learn']);
+  assert.deepEqual(report.sections.find(s => s.id === 'help').docLinks, []);
   assert.deepEqual(report.sections.find(s => s.id === 'about').docLinks, []);
 });
 

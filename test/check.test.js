@@ -119,11 +119,34 @@ test('runCheck uses AI when key is set, verifies quotes and flags rejected ones'
   assert.ok(!JSON.stringify(report).includes('gh-token'));
 });
 
-test('runCheck keeps a docs-site link as an unclear section with a verified quote', async () => {
+test('runCheck shows docs links for an AI-unclear install section without repeating the quoted link', async () => {
   const routes = githubRoutes({
     [API + '/readme']: jsonResponse(200, {
       name: 'README.md',
-      content: b64('# Next.js\n\nA demo project that shows how things work.\n\nRead https://nextjs.org/docs for the docs.\n\n## Usage\nnpm start\n'),
+      content: b64('# Next.js\n\nA demo project that shows how things work.\n\nRead https://nextjs.org/docs for the docs.\n[Learn Next.js](https://nextjs.org/learn) is a tutorial.\n\n## Usage\nnpm start\n'),
+    }),
+  });
+  const { fetchImpl } = makeFetcher(routes, function () {
+    return geminiOk(aiAnswer({
+      install: { status: 'unclear', quote: '', source: '', note: 'Not clear how to install.', question: 'How do I install it?' },
+    }));
+  });
+  const { report } = await runCheck('acme/demo', { geminiKey: 'k', fetchImpl });
+  const install = report.sections.find(s => s.id === 'install');
+  assert.equal(install.status, 'unclear');
+  assert.equal(install.aiQuoteRejected, false);
+  assert.equal(install.usedAI, true);
+  // The docs link is already in the quote, so only the other link is listed.
+  assert.deepEqual(install.docLinks, ['https://nextjs.org/learn']);
+  assert.match(install.quote, /https:\/\/nextjs\.org\/docs/);
+  assert.match(install.note, /Check the link before asking/);
+});
+
+test('runCheck leaves a missing install section missing even when the files link to docs', async () => {
+  const routes = githubRoutes({
+    [API + '/readme']: jsonResponse(200, {
+      name: 'README.md',
+      content: b64('# TheAlgorithms\n\nA demo project that shows how things work.\n\n<a href="https://docs.astral.sh/ruff/formatter/">\n  <img src="https://img.shields.io/badge/style-ruff-black">\n</a>\n\n## Usage\nnpm start\n'),
     }),
   });
   const { fetchImpl } = makeFetcher(routes, function () {
@@ -133,12 +156,9 @@ test('runCheck keeps a docs-site link as an unclear section with a verified quot
   });
   const { report } = await runCheck('acme/demo', { geminiKey: 'k', fetchImpl });
   const install = report.sections.find(s => s.id === 'install');
-  assert.equal(install.status, 'unclear');
-  assert.equal(install.aiQuoteRejected, false);
+  assert.equal(install.status, 'missing');
   assert.equal(install.usedAI, true);
-  assert.deepEqual(install.docLinks, ['https://nextjs.org/docs']);
-  assert.match(install.quote, /https:\/\/nextjs\.org\/docs/);
-  assert.match(install.note, /Check the link before asking/);
+  assert.deepEqual(install.docLinks, []);
 });
 
 test('runCheck rejects an AI quote that is not in the files, with no crash', async () => {

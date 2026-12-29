@@ -234,7 +234,7 @@ test('checkWithAI handles fenced JSON, invalid shape and API errors', async () =
   await assert.rejects(checkWithAI({ docs, apiKey: '' }), /Missing Gemini API key/);
 });
 
-test('findDocLinks finds docs/learn links and ignores badges and unrelated links', () => {
+test('findDocLinks finds docs/learn links and ignores badges, wiki and unrelated links', () => {
   const docsWithLinks = [{
     kind: 'readme',
     name: 'README.md',
@@ -244,9 +244,14 @@ test('findDocLinks finds docs/learn links and ignores badges and unrelated links
       'A small tool that does useful things for you.',
       '',
       'Read https://nextjs.org/docs for the docs.',
+      'Read https://nextjs.org/docs/ again.',
       '[Learn Next.js](https://nextjs.org/learn) is a tutorial.',
+      'Colors: https://en.wikipedia.org/wiki/RGB_color_model',
       'Follow us at https://twitter.com/example and http://example.com/docs.',
       '[![Build](https://img.shields.io/badge/build-passing-green)](https://github.com/vercel/next.js/actions)',
+      '<a href="https://docs.astral.sh/ruff/formatter/">',
+      '  <img src="https://img.shields.io/badge/style-ruff-black">',
+      '</a>',
     ].join('\n'),
   }];
   assert.deepEqual(findDocLinks(docsWithLinks).map(l => l.url), [
@@ -256,20 +261,27 @@ test('findDocLinks finds docs/learn links and ignores badges and unrelated links
   assert.deepEqual(findDocLinks([{ kind: 'readme', name: 'README.md', content: 'A tiny tool for files.' }]), []);
 });
 
-test('a docs-site link turns a missing section into unclear and shows the link', async () => {
+test('a docs-site link is shown only for install/run when the AI itself says unclear', async () => {
   const docsWithLinks = [
     {
       kind: 'readme',
       name: 'README.md',
-      content: '# Next.js\n\nA small tool that does useful things for you.\n\nRead https://nextjs.org/docs for the docs.\n[Learn Next.js](https://nextjs.org/learn) is a tutorial.\n',
+      content: '# Next.js\n\nA small tool that renames your files in bulk.\n\nRead https://nextjs.org/docs for the docs.\n[Learn Next.js](https://nextjs.org/learn) is a tutorial.\n',
     },
     { kind: 'license', name: 'LICENSE', content: 'MIT License\n' },
   ];
   const payload = aiPayload();
   payload.sections = payload.sections.map(function (s) {
-    return s.id === 'install'
-      ? { id: 'install', status: 'missing', quote: '', source: '', note: 'No install steps.', question: 'How do I install it?' }
-      : s;
+    if (s.id === 'install') {
+      return { id: 'install', status: 'unclear', quote: '', source: '', note: 'Not clear how to install.', question: 'How do I install it?' };
+    }
+    if (s.id === 'help') {
+      return { id: 'help', status: 'unclear', quote: 'A small tool that renames your files in bulk.', source: 'README.md', note: 'No clear place to ask.', question: 'Where can I ask?' };
+    }
+    if (s.id === 'contribute') {
+      return { id: 'contribute', status: 'missing', quote: '', source: '', note: 'Nothing about helping.', question: 'How can I help?' };
+    }
+    return s;
   });
   const result = await checkWithAI({
     docs: docsWithLinks,
@@ -280,15 +292,42 @@ test('a docs-site link turns a missing section into unclear and shows the link',
   assert.equal(install.status, 'unclear');
   assert.match(install.quote, /https:\/\/nextjs\.org\/docs/);
   assert.equal(install.source, 'README.md');
-  assert.match(install.note, /No install steps\./);
+  assert.match(install.note, /Not clear how to install\./);
   assert.match(install.note, /docs site/);
   assert.match(install.note, /Check the link before asking/);
   assert.deepEqual(install.docLinks, ['https://nextjs.org/docs', 'https://nextjs.org/learn']);
   assert.equal(install.question, 'How do I install it?');
+
+  // Help is not install/run, so it never gets docs links.
+  const help = result.sections.find(s => s.id === 'help');
+  assert.equal(help.status, 'unclear');
+  assert.deepEqual(help.docLinks, []);
+  assert.doesNotMatch(help.note, /docs site/);
+
+  // A missing section is never turned into unclear by this rule.
+  const contribute = result.sections.find(s => s.id === 'contribute');
+  assert.equal(contribute.status, 'missing');
+  assert.deepEqual(contribute.docLinks, []);
+
   // Found sections stay found and do not get docs links.
   const about = result.sections.find(s => s.id === 'about');
   assert.equal(about.status, 'found');
   assert.deepEqual(about.docLinks, []);
+});
+
+test('applyDocsLinkRule leaves missing sections missing', () => {
+  const normalized = normalizeAIResult(aiPayload());
+  const withLinks = applyDocsLinkRule(normalized, [{
+    kind: 'readme',
+    name: 'README.md',
+    content: 'Read https://nextjs.org/docs for the docs.',
+  }]);
+  const run = withLinks.sections.find(s => s.id === 'run');
+  assert.equal(run.status, 'missing');
+  assert.deepEqual(run.docLinks, []);
+  const contribute = withLinks.sections.find(s => s.id === 'contribute');
+  assert.equal(contribute.status, 'missing');
+  assert.deepEqual(contribute.docLinks, []);
 });
 
 test('applyDocsLinkRule does nothing when there are no docs links', () => {
