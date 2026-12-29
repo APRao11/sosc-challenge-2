@@ -37,11 +37,11 @@ Paste a GitHub project link. README Check fetches the project's README, `CONTRIB
 
 ## How it works
 
-1. The server fetches the project from the GitHub API: repo info, README, `CONTRIBUTING` and `LICENSE` (from the root or `.github/`), and up to 100 issues (pull requests are skipped).
+1. The server fetches the project from the GitHub API: repo info, README, `CONTRIBUTING` and `LICENSE` (from the root or `.github/`), and up to 100 issues (pull requests are skipped). GitHub requests time out after 15 seconds so a stalled request doesn't hang the page.
 2. If `GEMINI_API_KEY` is set, the files and the list of issues are sent to Gemini (`gemini-3.5-flash-lite`). It returns a very simple plain-words summary (written for a complete beginner) and a Found / Unclear / Missing verdict for each of the 6 sections, with a short quote, a note and (if something is missing) a question to ask the owners.
-3. Every quote from the AI is checked against the files we actually fetched. If a quote is not in them, it is not trusted: that section falls back to the word-rule result and is marked as such.
-4. If Gemini fails (bad key, timeout, rate limit, bad answer), it waits 1.5 seconds and tries once more when Gemini says it is too busy (error 503). If it still fails, all sections fall back to the simple word rules and the page says so.
-5. For each section that isn't Found, the AI picks up to 3 issues from the fetched issue list only when the issue itself asks the same question a beginner reading that section would ask (a bug report, update note or unrelated issue doesn't count). If it picks none, the page says "No similar questions found." Picked issue numbers are checked against the real issues list, so it can't make one up. Without a working AI, no similar issues are guessed. Open issues labelled "good first issue" are listed separately.
+3. Every quote from the AI is checked against the files we actually fetched. If a quote is not in them, it is not trusted: that section falls back to the word-rule result and is marked as such. If a section looks Missing but the files link to a docs or tutorial site (like `nextjs.org/docs` or `nextjs.org/learn`), it becomes Unclear instead, the link is shown and clickable, and the reader is told to check it before asking.
+4. If Gemini says it is too busy (error 503), it waits 1.5 seconds and tries two more times (three tries in total). If it still fails (or fails for another reason such as a bad key, timeout or bad answer), all sections fall back to the simple word rules and the page says so (including "Gemini is busy right now" when that was the reason).
+5. For each section that isn't Found, the AI picks up to 3 issues from the fetched issue list only when the issue itself asks the same question a beginner reading that section would ask (a bug report, update note or unrelated issue doesn't count). Picked issue numbers are checked against the real issues list, so it can't make one up, and issues with a bug label or bug-report words are removed even if the AI picked them. If it picks none, the page says "No similar questions found." Without a working AI, no similar issues are guessed. Open issues labelled "good first issue" are listed separately.
 
 ## What it checks
 
@@ -68,7 +68,7 @@ The simple word rules look at headings, commands and links first, and only treat
 npm test
 ```
 
-The tests cover the `.env` reader, GitHub fetching, the word-rule checker, quote verification, the Gemini call and fallback, AI-picked similar issues (checked against the real issue list), and the combined report.
+The tests cover the `.env` reader, GitHub fetching and timeouts, the word-rule checker, quote verification, the Gemini call and fallback (including 503 retries), docs-site links, AI-picked similar issues (checked against the real issue list and bug-report filtering), the combined report and the local HTTP server.
 
 ## Project layout
 
