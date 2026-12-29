@@ -70,25 +70,14 @@ test('AI report: verified quotes are kept and sources come from the files', () =
   assert.equal(byId.about.aiQuoteRejected, false);
   assert.equal(byId.contribute.status, 'missing');
   assert.equal(byId.contribute.question, 'How can I help?');
-  assert.match(byId.contribute.fileTip, /CONTRIBUTING\.md/); // no CONTRIBUTING.md in the repo
-  assert.match(byId.contribute.question, /How can I help/);
+  assert.equal('fileTip' in byId.contribute, false);
 });
 
-test('fileTip appears for contribute/license only when the separate file is absent and section is not found', () => {
-  const report = build({ aiOverrides: { contribute: { status: 'unclear', quote: 'A small calculator app for learning Git.', source: 'README.md', note: 'Only mentions the app.', question: 'Is there a contributing guide?' } } });
-  const byId = Object.fromEntries(report.sections.map(s => [s.id, s]));
-  assert.equal(byId.contribute.status, 'unclear');
-  assert.equal(byId.contribute.quote, 'A small calculator app for learning Git.');
-  assert.match(byId.contribute.fileTip, /CONTRIBUTING\.md/);
-  assert.match(byId.license.fileTip, /LICENSE file/);
-  assert.equal(byId.about.fileTip, '');
-  assert.equal(byId.install.fileTip, '');
-
-  const withFiles = build({
-    docs: { readme: README, contributing: '# Contributing\n\nOpen a pull request.\n', license: 'MIT License\n' },
-    aiOverrides: { contribute: { status: 'missing', quote: '', source: '', note: 'x', question: 'q' }, license: { status: 'missing', quote: '', source: '', note: 'x', question: 'q' } },
+test('no fileTip is shown because the server already checked the repo files', () => {
+  const report = build({
+    aiOverrides: { contribute: { status: 'unclear', quote: 'A small calculator app for learning Git.', source: 'README.md', note: 'Only mentions the app.', question: 'Is there a contributing guide?' } },
   });
-  for (const s of withFiles.sections) assert.equal(s.fileTip, '', s.id);
+  for (const s of report.sections) assert.equal('fileTip' in s, false, s.id);
 });
 
 test('a made-up quote is rejected and the rule result is used for that section only', () => {

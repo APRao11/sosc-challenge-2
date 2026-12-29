@@ -302,7 +302,6 @@ input[type="url"]:disabled { opacity: 0.65; }
 }
 .question { margin: 0 0 10px; font-size: 0.97rem; overflow-wrap: anywhere; }
 
-.file-tip { margin: 12px 0 0; font-size: 0.9rem; color: var(--muted); }
 
 .similar { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
 .similar-label {

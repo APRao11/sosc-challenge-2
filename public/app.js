@@ -318,7 +318,6 @@
       ask.appendChild(makeCopyButton(section.question));
       card.appendChild(ask);
 
-      if (section.fileTip) card.appendChild(el('p', 'file-tip', section.fileTip));
       card.appendChild(renderSimilar(section));
     }
 

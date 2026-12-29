@@ -24,6 +24,15 @@ Paste a GitHub project link. README Check fetches the project's README, `CONTRIB
 
 4. Open <http://localhost:3000> in your browser and paste a GitHub link.
 
+## Example links to try
+
+- <https://github.com/chalk/chalk> — small, well-documented JavaScript library (most sections Found)
+- <https://github.com/processing/p5.js> — big creative-coding library with lots of docs and issues
+- <https://github.com/TheAlgorithms/Python> — huge collection with a separate `CONTRIBUTING.md` and many issues
+- <https://github.com/Kylemc1413/MappingExtensions> — small .NET library with release notes and bug reports mixed into its issues
+- <https://github.com/vercel/next.js> — large, active project with Good First Issues
+- <https://github.com/octocat/Hello-World> — tiny sample repo with almost no README (most sections Missing)
+
 `.env` is ignored by git. The key is read only by the server: it is never sent to the browser, never shown on the page, and never included in API responses.
 
 ## How it works
@@ -31,8 +40,8 @@ Paste a GitHub project link. README Check fetches the project's README, `CONTRIB
 1. The server fetches the project from the GitHub API: repo info, README, `CONTRIBUTING` and `LICENSE` (from the root or `.github/`), and up to 100 issues (pull requests are skipped).
 2. If `GEMINI_API_KEY` is set, the files and the list of issues are sent to Gemini (`gemini-3.5-flash-lite`). It returns a very simple plain-words summary (written for a complete beginner) and a Found / Unclear / Missing verdict for each of the 6 sections, with a short quote, a note and (if something is missing) a question to ask the owners.
 3. Every quote from the AI is checked against the files we actually fetched. If a quote is not in them, it is not trusted: that section falls back to the word-rule result and is marked as such.
-4. If Gemini fails (bad key, timeout, rate limit, bad answer), all sections fall back to the simple word rules and the page says so.
-5. For each section that isn't Found, the AI picks up to 3 issues from the fetched issue list that are really about the same thing as that section. If it picks none, the page says "No similar questions found." Picked issue numbers are checked against the real issues list, so it can't make one up. Without a working AI, no similar issues are guessed. Open issues labelled "good first issue" are listed separately.
+4. If Gemini fails (bad key, timeout, rate limit, bad answer), it waits 1.5 seconds and tries once more when Gemini says it is too busy (error 503). If it still fails, all sections fall back to the simple word rules and the page says so.
+5. For each section that isn't Found, the AI picks up to 3 issues from the fetched issue list only when the issue itself asks the same question a beginner reading that section would ask (a bug report, update note or unrelated issue doesn't count). If it picks none, the page says "No similar questions found." Picked issue numbers are checked against the real issues list, so it can't make one up. Without a working AI, no similar issues are guessed. Open issues labelled "good first issue" are listed separately.
 
 ## What it checks
 
@@ -49,7 +58,7 @@ Each section has one of three states:
 - **Unclear** — something is mentioned, but it's too thin or vague to act on.
 - **Missing** — nothing about it is in the files.
 
-For Unclear and Missing sections you get a short reason why it matters and a ready-to-copy question for the owners. If contributing or license info is missing and there is no separate `CONTRIBUTING` or `LICENSE` file in the repo, it reminds you to check the repo files first. Before you ask, the page also reminds you to search the project's issues to make sure someone hasn't already asked the same thing.
+For Unclear and Missing sections you get a short reason why it matters and a ready-to-copy question for the owners. Before you ask, the page also reminds you to search the project's issues to make sure someone hasn't already asked the same thing.
 
 The simple word rules look at headings, commands and links first, and only treat bare mentions in normal sentences as Unclear, so "it can help with maths" does not count as a help section. They are a fallback: the AI check is better at reading real READMEs.
 

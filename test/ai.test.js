@@ -62,9 +62,12 @@ test('buildPrompt includes files, issues, all six ids and simple-word rules', ()
   }
   assert.match(p, /Return ONLY valid JSON/);
   assert.match(p, /"similarIssues"/);
-  assert.match(p, /NEVER pick an issue just because it shares a word/);
+  assert.match(p, /ONLY if the issue itself asks \(or is a help request about\) the SAME question/);
+  assert.match(p, /bug report that says "not working" does NOT/);
+  assert.match(p, /release note like "1\.20 update" does NOT/);
+  assert.match(p, /NOT enough that the issue is about the same project/);
   assert.match(p, /very simple words a complete beginner can understand/);
-  assert.match(p, /Never make one up|never make one up/);
+  assert.match(p, /never make one up/);
 
   assert.match(buildPrompt({ docs: [] }), /No README, CONTRIBUTING or LICENSE file was found/);
   assert.match(buildPrompt({ docs: [], issues: [] }), /No issues were found/);
@@ -111,6 +114,68 @@ test('checkWithAI honours a custom model', async () => {
   }
   await checkWithAI({ docs, apiKey: 'k', model: 'gemini-test-model', fetchImpl });
   assert.ok(urlSeen.includes('/models/gemini-test-model:generateContent'));
+});
+
+test('checkWithAI waits and retries once when Gemini answers 503', async () => {
+  const okBody = { candidates: [{ content: { parts: [{ text: JSON.stringify(aiPayload()) }] } }] };
+  let calls = 0;
+  const waits = [];
+  const result = await checkWithAI({
+    docs, apiKey: 'k',
+    retryDelayMs: 1234,
+    sleepImpl: async function (ms) { waits.push(ms); },
+    fetchImpl: async function () {
+      calls += 1;
+      if (calls === 1) return geminiResponse({ error: { message: 'high demand' } }, 503);
+      return geminiResponse(okBody);
+    },
+  });
+  assert.equal(calls, 2);
+  assert.deepEqual(waits, [1234]);
+  assert.equal(result.sections.length, 6);
+});
+
+test('checkWithAI gives up after the one 503 retry and does not retry other errors', async () => {
+  let calls503 = 0;
+  await assert.rejects(
+    checkWithAI({
+      docs, apiKey: 'k', retryDelayMs: 0,
+      fetchImpl: async function () {
+        calls503 += 1;
+        return geminiResponse({ error: { message: 'high demand' } }, 503);
+      },
+    }),
+    /Gemini API error \(503\): high demand/
+  );
+  assert.equal(calls503, 2);
+
+  let calls400 = 0;
+  await assert.rejects(
+    checkWithAI({
+      docs, apiKey: 'k', retryDelayMs: 0,
+      fetchImpl: async function () {
+        calls400 += 1;
+        return geminiResponse({ error: { message: 'bad key' } }, 400);
+      },
+    }),
+    /Gemini API error \(400\): bad key/
+  );
+  assert.equal(calls400, 1);
+
+  // 503 then another error: the retry's real error is reported.
+  let call = 0;
+  await assert.rejects(
+    checkWithAI({
+      docs, apiKey: 'k', retryDelayMs: 0,
+      fetchImpl: async function () {
+        call += 1;
+        return call === 1
+          ? geminiResponse({ error: { message: 'high demand' } }, 503)
+          : geminiResponse({ error: { message: 'bad key' } }, 400);
+      },
+    }),
+    /Gemini API error \(400\): bad key/
+  );
 });
 
 test('checkWithAI handles fenced JSON, invalid shape and API errors', async () => {
