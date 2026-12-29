@@ -167,6 +167,10 @@ test('Running tests is not how to run the project', () => {
   assert.deepEqual(statuses(input), {
     about: 'found', install: 'found', run: 'missing', contribute: 'missing', help: 'missing', license: 'missing',
   });
+  const npmTest = { readme: '# LogParser\n\nParses server logs and prints a summary.\n\n## Install\nnpm install\n\n```bash\nnpm run test\n```\n' };
+  assert.equal(get(npmTest, 'run').status, 'missing');
+  assert.equal(get({ readme: '# X\n\nA small tool for files.\n\n```bash\nyarn run test\nmake test\n```\n' }, 'run').status, 'missing');
+  assert.equal(get({ readme: '# X\n\nA small tool for files.\n\n```bash\nnpm run dev\n```\n' }, 'run').status, 'found');
 });
 
 test('commands only: no heading needed', () => {
@@ -214,6 +218,10 @@ test('license: LICENSE file, heading, sentence, pointer, weak words', () => {
   assert.equal(get({ readme: '# X\n\n## License\nMIT\n' }, 'license').quote, 'MIT');
   assert.equal(get({ readme: '# X\n\nLicensed under the MIT license.\n' }, 'license').status, 'found');
   assert.equal(get({ readme: '# X\n\nThis is not licensed yet.\n' }, 'license').status, 'unclear');
+  const unlicensedHeading = get({ readme: '# X\n\n## License\nThis project is not licensed yet.\n' }, 'license');
+  assert.equal(unlicensedHeading.status, 'unclear');
+  assert.equal(unlicensedHeading.quote, 'This project is not licensed yet.');
+  assert.equal(get({ readme: '# X\n\n## License\nNo license yet.\n' }, 'license').status, 'unclear');
   assert.equal(get({ readme: '# X\n\nSee the LICENSE file.\n' }, 'license').status, 'unclear');
   assert.equal(get({ readme: '# X\n\nSee the LICENSE file.\n', license: 'MIT' }, 'license').status, 'found');
   assert.equal(get({ readme: '# X\n\nA simple tool for teams.\n' }, 'license').status, 'missing');
