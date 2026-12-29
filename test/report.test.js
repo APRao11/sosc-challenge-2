@@ -234,6 +234,22 @@ test('similar issues are not shown when AI is off or its section answer was reje
   assert.deepEqual(contribute.similar, []);
 });
 
+test('docs links from the AI rule are kept per section as https links only', () => {
+  const report = build({
+    aiOverrides: {
+      install: {
+        status: 'unclear', quote: '## Setup', source: 'README.md', note: 'The files link to a docs site.',
+        question: 'How do I install it?',
+        docLinks: ['https://nextjs.org/docs', 'http://example.com/docs', 'javascript:alert(1)', 'https://nextjs.org/learn'],
+      },
+    },
+  });
+  const install = report.sections.find(s => s.id === 'install');
+  assert.equal(install.status, 'unclear');
+  assert.deepEqual(install.docLinks, ['https://nextjs.org/docs', 'https://nextjs.org/learn']);
+  assert.deepEqual(report.sections.find(s => s.id === 'about').docLinks, []);
+});
+
 test('docs with separate files: sections still map to the right titles and order', () => {
   const report = build({ docs: { readme: README, contributing: '# Contributing\n\nOpen a pull request.\n', license: 'MIT License\n' } });
   assert.deepEqual(report.sections.map(s => s.id), ['about', 'install', 'run', 'contribute', 'help', 'license']);

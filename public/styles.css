@@ -287,6 +287,18 @@ input[type="url"]:disabled { opacity: 0.6; }
 .note { margin: 10px 0 0; font-size: 0.94rem; color: var(--ink); }
 .note strong { color: var(--muted); font-weight: 600; }
 .rejected { margin: 10px 0 0; font-size: 0.87rem; color: var(--yellow-ink); }
+.doc-links {
+  margin: 10px 0 0;
+  background: var(--blue-bg);
+  border: 1px solid var(--blue-line);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  font-size: 0.9rem;
+}
+.doc-links-label { margin: 0 0 4px; color: var(--muted); }
+.doc-links ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.doc-links li { overflow-wrap: anywhere; }
+.doc-links-tip { margin: 6px 0 0; color: var(--muted); font-size: 0.85rem; }
 
 .quote {
   margin: 12px 0 0;

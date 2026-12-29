@@ -16,7 +16,7 @@
     return node;
   }
 
-  // Only plain github.com links from the server are turned into clickable links.
+  // Only plain github.com links from the server are turned into GitHub links.
   function safeGitHubUrl(url) {
     if (typeof url !== 'string' || !url) return '';
     try {
@@ -27,6 +27,44 @@
     } catch (err) {
       return '';
     }
+  }
+
+  // Any https link is allowed for docs links shown to the user.
+  function safeHttpsUrl(url) {
+    if (typeof url !== 'string' || !url) return '';
+    try {
+      var u = new URL(url);
+      if (u.protocol !== 'https:') return '';
+      return u.href;
+    } catch (err) {
+      return '';
+    }
+  }
+
+  // Adds text to a node, turning https links inside it into clickable links.
+  function appendTextWithLinks(parent, text) {
+    var s = String(text || '');
+    var re = /https:\/\/[^\s<>"']+/g;
+    var last = 0;
+    var m;
+    while ((m = re.exec(s))) {
+      var raw = m[0].replace(/[),.;:!?]+$/, '');
+      var start = m.index;
+      if (start > last) parent.appendChild(document.createTextNode(s.slice(last, start)));
+      var href = safeHttpsUrl(raw);
+      if (href) {
+        var a = el('a', '', raw);
+        a.href = href;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        parent.appendChild(a);
+      } else {
+        parent.appendChild(document.createTextNode(raw));
+      }
+      if (raw.length < m[0].length) parent.appendChild(document.createTextNode(m[0].slice(raw.length)));
+      last = start + m[0].length;
+    }
+    if (last < s.length) parent.appendChild(document.createTextNode(s.slice(last)));
   }
 
   function formatDate(iso) {
@@ -232,7 +270,11 @@
 
   function renderQuote(section) {
     var q = el('blockquote', 'quote');
-    q.appendChild(el('p', '', '“' + section.quote + '”'));
+    var p = el('p', '');
+    p.appendChild(document.createTextNode('“'));
+    appendTextWithLinks(p, section.quote);
+    p.appendChild(document.createTextNode('”'));
+    q.appendChild(p);
     var from = section.source ? 'From ' + section.source : 'From the project files';
     q.appendChild(el('cite', '', from));
     return q;
@@ -307,8 +349,32 @@
     if (section.status !== 'found' && section.note) {
       var note = el('p', 'note');
       note.appendChild(el('strong', '', section.status === 'unclear' ? "What's unclear: " : "What's missing: "));
-      note.appendChild(document.createTextNode(section.note));
+      appendTextWithLinks(note, section.note);
       card.appendChild(note);
+    }
+
+    var docLinks = Array.isArray(section.docLinks) ? section.docLinks : [];
+    if (section.status !== 'found' && docLinks.length) {
+      var docsBox = el('div', 'doc-links');
+      docsBox.appendChild(el('p', 'doc-links-label',
+        'Docs link' + (docLinks.length === 1 ? '' : 's') + ' found in the files:'));
+      var docList = el('ul', '');
+      docLinks.forEach(function (link) {
+        var url = safeHttpsUrl(link);
+        if (!url) return;
+        var li = el('li', '');
+        var a = el('a', '', link);
+        a.href = url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        li.appendChild(a);
+        docList.appendChild(li);
+      });
+      if (docList.children.length) {
+        docsBox.appendChild(docList);
+        docsBox.appendChild(el('p', 'doc-links-tip', 'Check this before you ask the owners.'));
+        card.appendChild(docsBox);
+      }
     }
 
     if (section.status !== 'found') {

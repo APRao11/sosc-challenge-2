@@ -8,6 +8,8 @@ const {
   parseAIJson,
   normalizeAIResult,
   normalizeSimilarIssues,
+  findDocLinks,
+  applyDocsLinkRule,
   checkWithAI,
 } = require('../lib/ai');
 
@@ -230,6 +232,70 @@ test('checkWithAI handles fenced JSON, invalid shape and API errors', async () =
     /Could not reach Gemini/
   );
   await assert.rejects(checkWithAI({ docs, apiKey: '' }), /Missing Gemini API key/);
+});
+
+test('findDocLinks finds docs/learn links and ignores badges and unrelated links', () => {
+  const docsWithLinks = [{
+    kind: 'readme',
+    name: 'README.md',
+    content: [
+      '# Next.js',
+      '',
+      'A small tool that does useful things for you.',
+      '',
+      'Read https://nextjs.org/docs for the docs.',
+      '[Learn Next.js](https://nextjs.org/learn) is a tutorial.',
+      'Follow us at https://twitter.com/example and http://example.com/docs.',
+      '[![Build](https://img.shields.io/badge/build-passing-green)](https://github.com/vercel/next.js/actions)',
+    ].join('\n'),
+  }];
+  assert.deepEqual(findDocLinks(docsWithLinks).map(l => l.url), [
+    'https://nextjs.org/docs',
+    'https://nextjs.org/learn',
+  ]);
+  assert.deepEqual(findDocLinks([{ kind: 'readme', name: 'README.md', content: 'A tiny tool for files.' }]), []);
+});
+
+test('a docs-site link turns a missing section into unclear and shows the link', async () => {
+  const docsWithLinks = [
+    {
+      kind: 'readme',
+      name: 'README.md',
+      content: '# Next.js\n\nA small tool that does useful things for you.\n\nRead https://nextjs.org/docs for the docs.\n[Learn Next.js](https://nextjs.org/learn) is a tutorial.\n',
+    },
+    { kind: 'license', name: 'LICENSE', content: 'MIT License\n' },
+  ];
+  const payload = aiPayload();
+  payload.sections = payload.sections.map(function (s) {
+    return s.id === 'install'
+      ? { id: 'install', status: 'missing', quote: '', source: '', note: 'No install steps.', question: 'How do I install it?' }
+      : s;
+  });
+  const result = await checkWithAI({
+    docs: docsWithLinks,
+    apiKey: 'k',
+    fetchImpl: async () => geminiResponse({ candidates: [{ content: { parts: [{ text: JSON.stringify(payload) }] } }] }),
+  });
+  const install = result.sections.find(s => s.id === 'install');
+  assert.equal(install.status, 'unclear');
+  assert.match(install.quote, /https:\/\/nextjs\.org\/docs/);
+  assert.equal(install.source, 'README.md');
+  assert.match(install.note, /No install steps\./);
+  assert.match(install.note, /docs site/);
+  assert.match(install.note, /Check the link before asking/);
+  assert.deepEqual(install.docLinks, ['https://nextjs.org/docs', 'https://nextjs.org/learn']);
+  assert.equal(install.question, 'How do I install it?');
+  // Found sections stay found and do not get docs links.
+  const about = result.sections.find(s => s.id === 'about');
+  assert.equal(about.status, 'found');
+  assert.deepEqual(about.docLinks, []);
+});
+
+test('applyDocsLinkRule does nothing when there are no docs links', () => {
+  const normalized = normalizeAIResult(aiPayload());
+  const same = applyDocsLinkRule(normalized, docs);
+  assert.equal(same.sections.find(s => s.id === 'run').status, 'missing');
+  assert.deepEqual(same.sections.find(s => s.id === 'run').docLinks, []);
 });
 
 test('parseAIJson handles plain, fenced and wrapped JSON', () => {

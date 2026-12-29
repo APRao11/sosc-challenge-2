@@ -119,6 +119,28 @@ test('runCheck uses AI when key is set, verifies quotes and flags rejected ones'
   assert.ok(!JSON.stringify(report).includes('gh-token'));
 });
 
+test('runCheck keeps a docs-site link as an unclear section with a verified quote', async () => {
+  const routes = githubRoutes({
+    [API + '/readme']: jsonResponse(200, {
+      name: 'README.md',
+      content: b64('# Next.js\n\nA demo project that shows how things work.\n\nRead https://nextjs.org/docs for the docs.\n\n## Usage\nnpm start\n'),
+    }),
+  });
+  const { fetchImpl } = makeFetcher(routes, function () {
+    return geminiOk(aiAnswer({
+      install: { status: 'missing', quote: '', source: '', note: 'No install steps.', question: 'How do I install it?' },
+    }));
+  });
+  const { report } = await runCheck('acme/demo', { geminiKey: 'k', fetchImpl });
+  const install = report.sections.find(s => s.id === 'install');
+  assert.equal(install.status, 'unclear');
+  assert.equal(install.aiQuoteRejected, false);
+  assert.equal(install.usedAI, true);
+  assert.deepEqual(install.docLinks, ['https://nextjs.org/docs']);
+  assert.match(install.quote, /https:\/\/nextjs\.org\/docs/);
+  assert.match(install.note, /Check the link before asking/);
+});
+
 test('runCheck rejects an AI quote that is not in the files, with no crash', async () => {
   const { fetchImpl } = makeFetcher(githubRoutes(), function () {
     return geminiOk(aiAnswer({
