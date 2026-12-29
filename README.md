@@ -1,47 +1,179 @@
 # README Check
 
-A small tool that makes open source easier for beginners.
+A small tool that helps beginners understand a GitHub project's README.
 
-Paste a GitHub project link. README Check fetches the project's README, `CONTRIBUTING` and `LICENSE` files and its issues, then shows what a beginner needs — what's there, what's unclear, what's missing, and what to ask the owners. It also shows similar questions people have already asked in the project.
+## The problem
 
-## What you need
+You find a GitHub project you want to try. You open its README, but it does not say how to install or run it. Now you are stuck, and you do not even know what to ask the owners.
 
-- Node.js 20 or newer. There are no npm packages to install.
-- A Gemini API key (free tier works). Get one at <https://aistudio.google.com/app/apikey>.
-  Without a key, the app still works using simple word rules.
-- Optional: a GitHub token, to raise GitHub's limit for requests without a login.
+Many READMEs are written for people who already know the project. A beginner has to guess what is missing, where to look, and what question to ask.
 
-## Setup
+## What this tool does
 
-1. Copy `.env.example` to `.env`.
-2. Open `.env` and put your key after `GEMINI_API_KEY=`.
-   You can also set `GITHUB_TOKEN`, `PORT` (default `3000`) or `GEMINI_MODEL` there.
-3. Start the app:
+Paste a GitHub link into README Check. It looks at the project's README, `CONTRIBUTING` file, `LICENSE` file, and issues. Then it shows you, in simple words:
+
+- What the project does.
+- How to install it.
+- How to run or use it.
+- How to contribute.
+- Where to get help.
+- Which license it uses.
+
+For each part it says **Found**, **Unclear**, or **Missing**. It also shows the exact words from the project files, so you can trust the answer.
+
+If something is Unclear or Missing, the tool:
+
+- Explains why it matters.
+- Gives you a short question you can copy and ask the owners.
+- Shows similar questions people already asked in the project.
+- Reminds you to search the issues before asking.
+- Lists "good first issues" you could try if you want to help.
+
+So instead of reading everything and guessing, you quickly learn what the project gives you, what is missing, and what to ask next.
+
+## How to run it (step by step)
+
+You need a computer with Node.js 20 or newer. The app has no npm packages to install.
+
+### Step 1: Install Node.js
+
+1. Go to <https://nodejs.org>.
+2. Download the **LTS** version for your computer.
+3. Run the installer and keep clicking Next.
+4. Open a terminal (Command Prompt, PowerShell, or Terminal) and type:
 
    ```
-   npm start
+   node -v
    ```
 
-4. Open <http://localhost:3000> in your browser and paste a GitHub link.
+   If you see a version number like `v20` or higher, you are ready.
 
-## Example links to try
+### Step 2: Download the code
 
-- <https://github.com/chalk/chalk> — small, well-documented JavaScript library (most sections Found)
+Pick one way:
+
+**With Git:**
+
+```
+git clone <link to this repository>
+```
+
+**Without Git:**
+
+1. Open this project on GitHub.
+2. Click the green **Code** button.
+3. Click **Download ZIP**.
+4. Unzip the file.
+
+### Step 3: Open the project folder in your terminal
+
+Go into the folder you just downloaded. For example:
+
+```
+cd readme-check
+```
+
+If you are not sure where the folder is, open it in File Explorer or Finder, then open a terminal there.
+
+### Step 4: Get a Gemini API key (optional but recommended)
+
+The tool can use Gemini to read the README better and write a very simple summary.
+
+1. Go to <https://aistudio.google.com/app/apikey>.
+2. Sign in and create a free API key.
+3. Copy the key.
+
+If you skip this step, the app still works with simple word rules.
+
+### Step 5: Create your `.env` file
+
+In the project folder, copy the example file:
+
+**Windows Command Prompt:**
+
+```
+copy .env.example .env
+```
+
+**Windows PowerShell:**
+
+```
+Copy-Item .env.example .env
+```
+
+**Mac or Linux:**
+
+```
+cp .env.example .env
+```
+
+### Step 6: Put your key in `.env`
+
+1. Open the new `.env` file in any text editor (like Notepad or VS Code).
+2. Find this line:
+
+   ```
+   GEMINI_API_KEY=
+   ```
+
+3. Paste your key right after the `=` sign. It should look like:
+
+   ```
+   GEMINI_API_KEY=your-key-here
+   ```
+
+4. Save the file. Do not commit `.env` to Git. Your key stays on your computer and is never shown on the page.
+
+You can also set `PORT` there if port `3000` is already used.
+
+### Step 7: Start the app
+
+In your terminal, inside the project folder, type:
+
+```
+npm start
+```
+
+You should see:
+
+```
+README Check is running at http://localhost:3000
+```
+
+Keep this terminal window open while you use the app.
+
+### Step 8: Open the app in your browser
+
+Go to <http://localhost:3000>.
+
+### Step 9: Check a project
+
+1. Paste a GitHub link, like `https://github.com/chalk/chalk`.
+2. Click **Check project**.
+3. Wait a few seconds.
+
+You will see:
+
+- The project name and some basic info.
+- A short summary in plain words (when AI is on).
+- Six cards: what the project does, install steps, how to run it, how to contribute, where to get help, and license.
+- For missing or unclear parts: a question to copy, similar questions already asked, and links if the project points to a docs site.
+- Good first issues, if the project has any.
+
+Before you ask the owners, check any docs link shown and search the project's issues.
+
+### Step 10: Stop the app
+
+Go back to your terminal and press `Ctrl` + `C`.
+
+## Try it with these links
+
+- <https://github.com/chalk/chalk> — small, well-documented JavaScript library
 - <https://github.com/processing/p5.js> — big creative-coding library with lots of docs and issues
 - <https://github.com/TheAlgorithms/Python> — huge collection with a separate `CONTRIBUTING.md` and many issues
 - <https://github.com/Kylemc1413/MappingExtensions> — small .NET library with release notes and bug reports mixed into its issues
 - <https://github.com/vercel/next.js> — large, active project with Good First Issues
-- <https://github.com/octocat/Hello-World> — tiny sample repo with almost no README (most sections Missing)
-
-`.env` is ignored by git. The key is read only by the server: it is never sent to the browser, never shown on the page, and never included in API responses.
-
-## How it works
-
-1. The server fetches the project from the GitHub API: repo info, README, `CONTRIBUTING` and `LICENSE` (from the root or `.github/`), and up to 100 issues (pull requests are skipped). GitHub requests time out after 15 seconds so a stalled request doesn't hang the page.
-2. If `GEMINI_API_KEY` is set, the files and the list of issues are sent to Gemini (`gemini-3.5-flash-lite`). It returns a very simple plain-words summary (written for a complete beginner) and a Found / Unclear / Missing verdict for each of the 6 sections, with a short quote, a note and (if something is missing) a question to ask the owners.
-3. Every quote from the AI is checked against the files we actually fetched. If a quote is not in them, it is not trusted: that section falls back to the word-rule result and is marked as such. If the AI itself marks Install steps or How to run / use it as Unclear and the files link to a docs or tutorial site (like `nextjs.org/docs` or `nextjs.org/learn`), the link is shown and clickable, and the reader is told to check it before asking. A Missing section is never changed to Unclear by this rule, and the same link is not shown twice.
-4. If Gemini says it is too busy (error 503), it waits 1.5 seconds and tries two more times (three tries in total). If it still fails (or fails for another reason such as a bad key, timeout or bad answer), all sections fall back to the simple word rules and the page says so (including "Gemini is busy right now" when that was the reason).
-5. For each section that isn't Found, the AI picks up to 3 issues from the fetched issue list only when the issue itself asks the same question a beginner reading that section would ask (a bug report, update note or unrelated issue doesn't count). Picked issue numbers are checked against the real issues list, so it can't make one up, and issues with a bug label or bug-report words (like "not working", "fails", "to reproduce" or "reproduces this issue") are removed even if the AI picked them. If it picks none, the page says "No similar questions found." Without a working AI, no similar issues are guessed. Open issues labelled "good first issue" are listed separately.
+- <https://github.com/octocat/Hello-World> — tiny sample repo with almost no README (most parts Missing)
 
 ## What it checks
 
@@ -52,15 +184,20 @@ Paste a GitHub project link. README Check fetches the project's README, `CONTRIB
 - **Where to get help** — where to ask questions or report a problem
 - **License** — which license applies (README or `LICENSE` file)
 
-Each section has one of three states:
+Each part has one of three states:
 
-- **Found** — the files clearly answer this for a beginner, and we show the quote and which file it came from.
-- **Unclear** — something is mentioned, but it's too thin or vague to act on.
+- **Found** — the files clearly answer this for a beginner, and the page shows the quote and which file it came from.
+- **Unclear** — something is mentioned, but it is too thin or vague to act on.
 - **Missing** — nothing about it is in the files.
 
-For Unclear and Missing sections you get a short reason why it matters and a ready-to-copy question for the owners. Before you ask, the page also reminds you to search the project's issues to make sure someone hasn't already asked the same thing.
+## How it works
 
-The simple word rules look at headings, commands and links first, and only treat bare mentions in normal sentences as Unclear, so "it can help with maths" does not count as a help section. They are a fallback: the AI check is better at reading real READMEs.
+1. The server gets the project files and issues from GitHub. GitHub requests stop after 15 seconds so the page does not hang.
+2. If `GEMINI_API_KEY` is set, the files and issue titles are sent to Gemini (`gemini-3.5-flash-lite`). Gemini gives a simple summary and a Found / Unclear / Missing answer for each of the 6 parts.
+3. Every quote from the AI is checked against the real files. If a quote is not in the files, it is not trusted, and that part falls back to the simple word rules.
+4. If the AI says Install or How to run is Unclear and the files link to a docs or tutorial site, the page shows that link as clickable and tells you to check it before asking. A Missing part is never changed to Unclear.
+5. If Gemini is busy (error 503), the app waits 1.5 seconds and tries two more times. If it still fails, the app uses the simple word rules and tells you on the page.
+6. For parts that are not Found, the AI picks up to 3 similar issue questions. Bug reports and update notes are left out. The issue numbers are checked against the real issue list, so the AI cannot make one up. Without a working AI, no similar issues are guessed.
 
 ## Run the tests
 
@@ -68,11 +205,11 @@ The simple word rules look at headings, commands and links first, and only treat
 npm test
 ```
 
-The tests cover the `.env` reader, GitHub fetching and timeouts, the word-rule checker, quote verification, the Gemini call and fallback (including 503 retries), docs-site links, AI-picked similar issues (checked against the real issue list and bug-report filtering), the combined report and the local HTTP server.
+The tests cover the `.env` reader, GitHub fetching and timeouts, the word-rule checker, quote checking, the Gemini call and fallback (including 503 retries), docs-site links, similar issues, the combined report, and the local HTTP server.
 
 ## Project layout
 
 - `server.js` — small Node HTTP server (no frameworks) that serves `public/` and `POST /api/check`
-- `lib/` — env loader, GitHub fetcher, word-rule checker, Gemini client, quote verification, issue helpers, report builder
+- `lib/` — env loader, GitHub fetcher, word-rule checker, Gemini client, quote checking, issue helpers, report builder
 - `public/` — the web page (`index.html`, `app.js`, `styles.css`)
 - `test/` — tests run with `node --test`
