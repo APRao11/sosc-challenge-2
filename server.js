@@ -10,6 +10,7 @@ const { DEFAULT_MODEL } = require('./lib/ai');
 loadEnv(path.join(__dirname, '.env'));
 
 const PORT = Number(process.env.PORT) || 3000;
+const HOST = '127.0.0.1';
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const MAX_BODY = 10 * 1024;
 
@@ -97,7 +98,12 @@ async function handleCheck(req, res) {
 }
 
 function serveStatic(req, res, pathname) {
-  let rel = pathname === '/' ? 'index.html' : decodeURIComponent(pathname.replace(/^\/+/, ''));
+  let rel;
+  try {
+    rel = pathname === '/' ? 'index.html' : decodeURIComponent(pathname.replace(/^\/+/, ''));
+  } catch (err) {
+    return sendText(res, 400, 'Bad request');
+  }
   // Only plain files inside public/ — no hidden files, no traversal.
   if (rel.split(/[\\/]/).some(function (part) { return !part || part.charAt(0) === '.'; }) && rel !== 'index.html') {
     return sendText(res, 404, 'Not found');
@@ -153,7 +159,7 @@ function createServer() {
 }
 
 if (require.main === module) {
-  createServer().listen(PORT, function () {
+  createServer().listen(PORT, HOST, function () {
     console.log('README Check is running at http://localhost:' + PORT);
     if (!process.env.GEMINI_API_KEY) {
       console.log('No GEMINI_API_KEY found — AI checks are off, simple word rules will be used.');
@@ -161,4 +167,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createServer };
+module.exports = { createServer, HOST };
