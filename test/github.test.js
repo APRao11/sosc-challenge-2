@@ -169,6 +169,25 @@ test('fetchRepoData maps GitHub errors', async () => {
   );
 });
 
+test('fetchRepoData times out a slow GitHub request', async () => {
+  const api = 'https://api.github.com/repos/acme/slow';
+  const slow = makeFetcher({
+    [api]: function (url, options) {
+      return new Promise(function (resolve, reject) {
+        options.signal.addEventListener('abort', function () {
+          const err = new Error('aborted');
+          err.name = 'AbortError';
+          reject(err);
+        });
+      });
+    },
+  });
+  await assert.rejects(
+    fetchRepoData({ owner: 'acme', repo: 'slow', fetchImpl: slow.fetchImpl, timeoutMs: 10 }),
+    err => err instanceof GitHubError && err.code === 'timeout' && err.status === 504
+  );
+});
+
 test('decodeBase64 and truncate helpers', () => {
   assert.equal(decodeBase64(b64('héllo')), 'héllo');
   assert.equal(truncate('short', 10), 'short');

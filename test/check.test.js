@@ -215,4 +215,20 @@ test('runCheck maps bad links, missing repos and rate limits to friendly errors'
     runCheck('acme/demo', { fetchImpl: down.fetchImpl }),
     err => err instanceof AppError && err.status === 502 && /Couldn't reach GitHub/.test(err.message)
   );
+
+  const slow = makeFetcher({
+    [API]: function (url, options) {
+      return new Promise(function (resolve, reject) {
+        options.signal.addEventListener('abort', function () {
+          const err = new Error('aborted');
+          err.name = 'AbortError';
+          reject(err);
+        });
+      });
+    },
+  });
+  await assert.rejects(
+    runCheck('acme/demo', { fetchImpl: slow.fetchImpl, githubTimeoutMs: 10 }),
+    err => err instanceof AppError && err.status === 504 && /taking too long/.test(err.message)
+  );
 });
