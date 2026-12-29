@@ -19,7 +19,7 @@ Paste a GitHub link into README Check. It looks at the project's README, `CONTRI
 - Where to get help.
 - Which license it uses.
 
-For each part it says **Found**, **Unclear**, or **Missing**. It also shows the exact words from the project files, so you can trust the answer.
+For each part it says **Found**, **Unclear**, or **Missing**. It also shows the exact words from the project files, so you can check the answer yourself.
 
 If something is Unclear or Missing, the tool:
 
@@ -31,22 +31,25 @@ If something is Unclear or Missing, the tool:
 
 So instead of reading everything and guessing, you quickly learn what the project gives you, what is missing, and what to ask next.
 
+## AI feature
+
+Gemini reads the project files, writes the simple summary, and decides Found, Unclear, or Missing for each part. It also picks similar questions from the issues. To turn it on, add an API key (steps 4 to 6 below).
+
+![README Check showing a project checked with AI](screenshot.png)
+
 ## How to run it (step by step)
 
 You need a computer with Node.js 20 or newer. The app has no npm packages to install.
 
 ### Step 1: Install Node.js
 
-1. Go to <https://nodejs.org>.
-2. Download the **LTS** version for your computer.
-3. Run the installer and keep clicking Next.
-4. Open a terminal (Command Prompt, PowerShell, or Terminal) and type:
+You need Node.js 20 or newer. To check if you have it, type this in a terminal:
 
-   ```
-   node -v
-   ```
+```
+node -v
+```
 
-   If you see a version number like `v20` or higher, you are ready.
+If you see `v20` or higher, go to Step 2. If not, download the **LTS** version from <https://nodejs.org> and install it.
 
 ### Step 2: Download the code
 
@@ -55,7 +58,7 @@ Pick one way:
 **With Git:**
 
 ```
-git clone <link to this repository>
+git clone https://github.com/APRao11/sosc-challenge-2.git
 ```
 
 **Without Git:**
@@ -70,8 +73,10 @@ git clone <link to this repository>
 Go into the folder you just downloaded. For example:
 
 ```
-cd readme-check
+cd sosc-challenge-2
 ```
+
+If you downloaded the ZIP, the folder name is `sosc-challenge-2-main`.
 
 If you are not sure where the folder is, open it in File Explorer or Finder, then open a terminal there.
 
@@ -193,11 +198,18 @@ Each part has one of three states:
 ## How it works
 
 1. The server gets the project files and issues from GitHub. GitHub requests stop after 15 seconds so the page does not hang.
-2. If `GEMINI_API_KEY` is set, the files and issue titles are sent to Gemini (`gemini-3.5-flash-lite`). Gemini gives a simple summary and a Found / Unclear / Missing answer for each of the 6 parts.
+2. If `GEMINI_API_KEY` is set, the files, issue titles and the start of each issue are sent to Gemini (`gemini-3.5-flash-lite`). Gemini gives a simple summary and a Found / Unclear / Missing answer for each of the 6 parts.
 3. Every quote from the AI is checked against the real files. If a quote is not in the files, it is not trusted, and that part falls back to the simple word rules.
 4. If the AI says Install or How to run is Unclear and the files link to a docs or tutorial site, the page shows that link as clickable and tells you to check it before asking. A Missing part is never changed to Unclear.
 5. If Gemini is busy (error 503), the app waits 1.5 seconds and tries two more times. If it still fails, the app uses the simple word rules and tells you on the page.
-6. For parts that are not Found, the AI picks up to 3 similar issue questions. Bug reports and update notes are left out. The issue numbers are checked against the real issue list, so the AI cannot make one up. Without a working AI, no similar issues are guessed.
+6. For parts that are not Found, the AI picks up to 3 similar issue questions. Most bug reports and update notes are left out. The issue numbers are checked against the real issue list, so the AI cannot make one up. Without a working AI, no similar issues are guessed.
+
+## Known limits
+
+- The AI can be wrong, so check the quote it shows.
+- Some bug reports can still show as similar questions.
+- Without a GitHub token, you can check about 8 projects an hour. To check more, add a `GITHUB_TOKEN` in `.env`.
+- It reads only the 100 most recently updated issues (pull requests are skipped), so it can miss older questions.
 
 ## Run the tests
 
