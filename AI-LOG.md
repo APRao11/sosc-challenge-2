@@ -19,9 +19,7 @@ This changed the whole tool. before this we had to paste the readme and it only 
 
 **3. When was the AI wrong? How did you find out, and what did you do?**
 
-similar questions were wrong. i tested TheAlgorithms/Python(and other repo links) and under install steps it showed an issue that has nothing to do with installing. so the instructions were made stricter, pick only issues that ask the same thing and if there are none say no similar questions found
-later it also showed links of other tools as docs links
-I found this while testing, I clicked on theissue link...it was wrong
+similar questions were wrong. i tested TheAlgorithms/Python(and other repo links) and under install steps it showed an issue that has nothing to do with installing. so the instructions were made stricter, pick only issues that ask the same thing and if there are none say no similar questions found. I clicked on theissue link...it was wrong
 
 **4. Which important decision did you make yourself, and why?**
 
